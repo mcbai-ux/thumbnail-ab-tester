@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thumbnail A/B Tester — Free Tool for Creators</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --surface2: #222; --border: #2a2a2a;
+    --text: #e8e8e8; --text-dim: #777; --accent: #ff4d4d; --accent-hover: #ff6666;
+    --radius: 8px; --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .app-header { padding: 24px 32px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 16px; }
+  .app-header h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .badge { background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 20px; }
+  .app-header span.sub { color: var(--text-dim); font-size: 14px; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Upload section */
+  .upload-section { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 32px; }
+
+  .upload-card {
+    background: var(--surface); border: 2px dashed var(--border); border-radius: 12px;
+    padding: 40px; text-align: center; cursor: pointer; transition: all 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .upload-card:hover { border-color: #444; }
+  .upload-card.has-image { border-style: solid; padding: 0; }
+  .upload-card .label { font-size: 13px; color: var(--text-dim); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+  .upload-card .icon { font-size: 40px; margin-bottom: 8px; opacity: 0.4; }
+  .upload-card .hint { font-size: 13px; color: #555; }
+  .upload-card img { width: 100%; display: block; border-radius: 10px; }
+  .upload-card .remove-btn {
+    position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(0,0,0,0.7); border: none; color: #fff; font-size: 14px; cursor: pointer;
+    display: none; align-items: center; justify-content: center;
+  }
+  .upload-card.has-image .remove-btn { display: flex; }
+  .upload-card .upload-info { display: none; }
+  .upload-card:not(.has-image) .upload-info { display: block; }
+
+  /* Metadata */
+  .meta-section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 28px; }
+  .meta-section h3 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+  .meta-row { display: grid; grid-template-columns: 1fr 200px; gap: 14px; }
+  .form-group { margin-bottom: 0; }
+  .form-group label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 5px; }
+  .form-group input, .form-group select {
+    width: 100%; padding: 9px 12px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); font-size: 14px; font-family: var(--font);
+  }
+  .form-group input:focus { outline: none; border-color: var(--accent); }
+
+  /* Preview toggle */
+  .preview-toggle { display: flex; gap: 8px; margin-bottom: 24px; }
+  .toggle-btn {
+    padding: 10px 20px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); color: var(--text-dim); font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; font-family: var(--font);
+  }
+  .toggle-btn:hover { border-color: #444; }
+  .toggle-btn.active { border-color: var(--accent); color: var(--text); background: rgba(255,77,77,0.08); }
+
+  /* YouTube mock feed */
+  .yt-feed { background: #0f0f0f; border: 1px solid var(--border); border-radius: 12px; padding: 24px; overflow: hidden; }
+  .yt-feed.hidden { display: none; }
+
+  .feed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+
+  .yt-card { cursor: default; }
+  .yt-thumb-wrap { position: relative; width: 100%; padding-top: 56.25%; background: #1a1a1a; border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+  .yt-thumb-wrap img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .yt-thumb-wrap .duration { position: absolute; bottom: 6px; right: 6px; background: rgba(0,0,0,0.8); color: #fff; font-size: 12px; font-weight: 500; padding: 2px 6px; border-radius: 3px; }
+  .yt-thumb-placeholder { position: absolute; inset: 0; background: #1c1c1c; display: flex; align-items: center; justify-content: center; color: #333; font-size: 13px; }
+
+  .yt-meta { display: flex; gap: 10px; }
+  .yt-avatar { width: 36px; height: 36px; border-radius: 50%; background: #333; flex-shrink: 0; }
+  .yt-info { flex: 1; }
+  .yt-title { font-size: 14px; font-weight: 500; line-height: 1.3; margin-bottom: 4px; color: #f1f1f1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .yt-channel { font-size: 12px; color: #aaa; }
+  .yt-views { font-size: 12px; color: #aaa; }
+
+  .yt-card.highlight .yt-thumb-wrap { box-shadow: 0 0 0 3px var(--accent); border-radius: 12px; }
+  .yt-card.highlight .yt-title { color: var(--accent); }
+
+  .label-tag {
+    position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 4px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; z-index: 2;
+  }
+  .label-tag.a { background: var(--accent); color: #fff; }
+  .label-tag.b { background: #3b82f6; color: #fff; }
+
+  /* Side by side */
+  .side-by-side { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .side-by-side.hidden { display: none; }
+  .side-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+  .side-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .side-card h4.a { color: var(--accent); }
+  .side-card h4.b { color: #3b82f6; }
+  .side-card img { width: 100%; border-radius: 8px; }
+  .side-card .placeholder { background: #1c1c1c; border-radius: 8px; padding: 60px; color: #444; font-size: 14px; }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 20px; justify-content: center; }
+  .btn { padding: 10px 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 14px; cursor: pointer; transition: all 0.15s; font-family: var(--font); }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  @media (max-width: 768px) {
+    .upload-section { grid-template-columns: 1fr; }
+    .side-by-side { grid-template-columns: 1fr; }
+    .meta-row { grid-template-columns: 1fr; }
+    .feed-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>Thumbnail A/B Tester</h1>
+  <span class="badge">FREE</span>
+  <span class="sub">See how your thumbnails look in a real YouTube feed</span>
+</div>
+
+<div class="container">
+  <div class="upload-section">
+    <div class="upload-card" id="cardA" onclick="document.getElementById('inputA').click()">
+      <div class="upload-info">
+        <div class="label">Thumbnail A</div>
+        <div class="icon">🖼</div>
+        <div class="hint">Click to upload</div>
+      </div>
+      <img id="imgA" style="display:none;">
+      <button class="remove-btn" onclick="event.stopPropagation(); removeImage('A')">✕</button>
+      <input type="file" id="inputA" accept="image/*" hidden onchange="loadImage('A', this)">
+    </div>
+    <div class="upload-card" id="cardB" onclick="document.getElementById('inputB').click()">
+      <div class="upload-info">
+        <div class="label">Thumbnail B</div>
+        <div class="icon">🖼</div>
+        <div class="hint">Click to upload</div>
+      </div>
+      <img id="imgB" style="display:none;">
+      <button class="remove-btn" onclick="event.stopPropagation(); removeImage('B')">✕</button>
+      <input type="file" id="inputB" accept="image/*" hidden onchange="loadImage('B', this)">
+    </div>
+  </div>
+
+  <div class="meta-section">
+    <h3>Video Details (optional — makes the mock more realistic)</h3>
+    <div class="meta-row">
+      <div class="form-group">
+        <label>Video Title</label>
+        <input type="text" id="videoTitle" value="My Awesome New Video That You Need to Watch" oninput="renderPreviews()">
+      </div>
+      <div class="form-group">
+        <label>Channel Name</label>
+        <input type="text" id="channelName" value="Your Channel" oninput="renderPreviews()">
+      </div>
+    </div>
+  </div>
+
+  <div class="preview-toggle">
+    <button class="toggle-btn active" onclick="setView('feed')" id="toggleFeed">YouTube Feed View</button>
+    <button class="toggle-btn" onclick="setView('side')" id="toggleSide">Side by Side</button>
+  </div>
+
+  <!-- YouTube Feed Mock -->
+  <div class="yt-feed" id="feedView">
+    <div class="feed-grid" id="feedGrid"></div>
+  </div>
+
+  <!-- Side by Side -->
+  <div class="side-by-side hidden" id="sideView">
+    <div class="side-card">
+      <h4 class="a">Thumbnail A</h4>
+      <div id="sideA"><div class="placeholder">Upload Thumbnail A</div></div>
+    </div>
+    <div class="side-card">
+      <h4 class="b">Thumbnail B</h4>
+      <div id="sideB"><div class="placeholder">Upload Thumbnail B</div></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn" onclick="shuffleFeed()">🔀 Shuffle Feed</button>
+    <button class="btn" onclick="toggleDarkLight()">🌗 Toggle Background</button>
+  </div>
+</div>
+
+<script>
+let imageA = null, imageB = null;
+let isDarkBg = true;
+
+const fakeVideos = [
+  { title: "I Built a House in 24 Hours", channel: "MrBuilds", views: "2.3M views", dur: "18:42" },
+  { title: "Why Everyone is Moving to This City", channel: "Geography Now", views: "890K views", dur: "12:07" },
+  { title: "Making the Perfect Pizza From Scratch", channel: "Binging with Josh", views: "1.1M views", dur: "22:15" },
+  { title: "This Tiny Habit Changed My Life", channel: "Better Ideas", views: "3.4M views", dur: "11:33" },
+  { title: "We Tested Every Phone Camera", channel: "TechZone", views: "5.7M views", dur: "25:01" },
+  { title: "I Survived 7 Days in the Wilderness", channel: "Outdoor Adventures", views: "4.2M views", dur: "31:18" },
+  { title: "The Truth About Working From Home", channel: "Ali Sharif", views: "1.8M views", dur: "14:22" },
+  { title: "How I Made $10K in One Month", channel: "Side Hustle Pro", views: "670K views", dur: "16:44" },
+];
+
+function loadImage(which, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    if (which === 'A') { imageA = e.target.result; document.getElementById('imgA').src = imageA; document.getElementById('imgA').style.display = 'block'; document.getElementById('cardA').classList.add('has-image'); }
+    else { imageB = e.target.result; document.getElementById('imgB').src = imageB; document.getElementById('imgB').style.display = 'block'; document.getElementById('cardB').classList.add('has-image'); }
+    renderPreviews();
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeImage(which) {
+  if (which === 'A') { imageA = null; document.getElementById('imgA').style.display = 'none'; document.getElementById('cardA').classList.remove('has-image'); document.getElementById('inputA').value = ''; }
+  else { imageB = null; document.getElementById('imgB').style.display = 'none'; document.getElementById('cardB').classList.remove('has-image'); document.getElementById('inputB').value = ''; }
+  renderPreviews();
+}
+
+function setView(view) {
+  document.getElementById('feedView').classList.toggle('hidden', view !== 'feed');
+  document.getElementById('sideView').classList.toggle('hidden', view !== 'side');
+  document.getElementById('toggleFeed').classList.toggle('active', view === 'feed');
+  document.getElementById('toggleSide').classList.toggle('active', view === 'side');
+}
+
+function renderPreviews() {
+  const title = document.getElementById('videoTitle').value || 'My Video';
+  const channel = document.getElementById('channelName').value || 'Your Channel';
+  renderFeed(title, channel);
+  renderSide();
+}
+
+function renderFeed(title, channel) {
+  const grid = document.getElementById('feedGrid');
+  let cards = [];
+
+  // Insert thumbnail A and B at random positions among fakes
+  const fakes = [...fakeVideos].sort(() => Math.random() - 0.5).slice(0, 6);
+  const posA = Math.floor(Math.random() * 3); // first row
+  const posB = 3 + Math.floor(Math.random() * 3); // second row area
+
+  let all = [];
+  let fi = 0;
+  for (let i = 0; i < 8; i++) {
+    if (i === posA && imageA) {
+      all.push({ title, channel, views: '1.2M views', dur: '14:33', img: imageA, label: 'A', highlight: true });
+    } else if (i === posB && imageB) {
+      all.push({ title, channel, views: '1.2M views', dur: '14:33', img: imageB, label: 'B', highlight: true });
+    } else if (fi < fakes.length) {
+      all.push({ ...fakes[fi], img: null, label: null, highlight: false });
+      fi++;
+    }
+  }
+
+  grid.innerHTML = all.map(v => `
+    <div class="yt-card ${v.highlight ? 'highlight' : ''}">
+      <div class="yt-thumb-wrap">
+        ${v.img ? `<img src="${v.img}">` : '<div class="yt-thumb-placeholder">No thumbnail</div>'}
+        ${v.label ? `<span class="label-tag ${v.label.toLowerCase()}">${v.label}</span>` : ''}
+        <span class="duration">${v.dur}</span>
+      </div>
+      <div class="yt-meta">
+        <div class="yt-avatar"></div>
+        <div class="yt-info">
+          <div class="yt-title">${v.title}</div>
+          <div class="yt-channel">${v.channel}</div>
+          <div class="yt-views">${v.views} · 2 days ago</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderSide() {
+  document.getElementById('sideA').innerHTML = imageA
+    ? `<img src="${imageA}" style="width:100%;border-radius:8px;">`
+    : '<div class="placeholder">Upload Thumbnail A</div>';
+  document.getElementById('sideB').innerHTML = imageB
+    ? `<img src="${imageB}" style="width:100%;border-radius:8px;">`
+    : '<div class="placeholder">Upload Thumbnail B</div>';
+}
+
+function shuffleFeed() { renderPreviews(); }
+
+function toggleDarkLight() {
+  isDarkBg = !isDarkBg;
+  document.querySelector('.yt-feed').style.background = isDarkBg ? '#0f0f0f' : '#ffffff';
+  document.querySelectorAll('.yt-title').forEach(el => el.style.color = isDarkBg ? '#f1f1f1' : '#0f0f0f');
+  document.querySelectorAll('.yt-channel, .yt-views').forEach(el => el.style.color = isDarkBg ? '#aaa' : '#606060');
+}
+
+// Init
+renderPreviews();
+</script>
+</body>
+</html>
